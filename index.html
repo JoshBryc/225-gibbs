@@ -702,8 +702,17 @@ const RSVP = ['Not invited yet','Invited','Coming','Maybe','Can’t make it'];
 const RSVP_CLASS = {'Invited':'s-invited','Coming':'s-coming','Maybe':'s-maybe','Can’t make it':'s-no'};
 const STATUS_LABEL = {active:'Current donor',lapsed:'Lapsed donor',prospect:'Prospect',dnc:'Do not contact'};
 const TAG_LABEL = {pf:'Persistence Fund','225':'Past 225 Gives',gave:'Gave before'};
-const STAFF = ['josh','elin','lucas','myeisha'];
-const BOARD = ['jonathan','karen','carissa','natalie','lisa'];
+// Fallbacks. Add a "board" or "staff" row to the Settings tab (comma-separated names) to override without editing code.
+const STAFF_DEFAULT = ['josh','elin','lucas','myeisha'];
+const BOARD_DEFAULT = ['jonathan','karen','carissa','natalie','lisa','jessica','regina','dave','mikki','chaunda','mike','garrett','lauren','gia','elisa'];
+const listSetting = (key, fallback) => {
+  const v = (typeof S !== 'undefined' && S.settings) ? S.settings[key] : null;
+  const arr = Array.isArray(v) ? v : (v ? String(v).split(',') : []);
+  const out = arr.map(x => String(x).trim().toLowerCase()).filter(Boolean);
+  return out.length ? out : fallback;
+};
+const staffList = () => listSetting('staff', STAFF_DEFAULT);
+const boardList = () => listSetting('board', BOARD_DEFAULT);
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
@@ -1013,7 +1022,7 @@ const ownerHas = (owner, name) => String(owner||'').split(/\s*(?:\+|,|&|\band\b)
 function isMyTodo(t){
   const m = me().toLowerCase();
   return String(t.owner||'').split(/\s*(?:\+|,|&|\band\b)\s*/i).map(x => x.trim().toLowerCase()).some(o =>
-    o === m || o === 'everyone' || (o === 'staff' && STAFF.includes(m)) || (o === 'board' && BOARD.includes(m)));
+    o === m || o === 'everyone' || (o === 'staff' && staffList().includes(m)) || (o === 'board' && boardList().includes(m)));
 }
 function rosterOptions(selected, extra){
   const r = (S.settings.roster || []).slice();
@@ -1091,7 +1100,7 @@ function renderShell(){
   $('#navGuests').textContent = S.guests.length;
   $('#navTodos').textContent = S.todos.filter(t => !t.done && isMyTodo(t)).length;
   const link = $('#sheetLink');
-  if (S.settings.sheetUrl && STAFF.includes(me().toLowerCase())) { link.href = S.settings.sheetUrl; link.hidden = false; } else link.hidden = true;
+  if (S.settings.sheetUrl && staffList().includes(me().toLowerCase())) { link.href = S.settings.sheetUrl; link.hidden = false; } else link.hidden = true;
   $('#syncNote').textContent = S.pending ? 'Saving…' : 'Up to date · refreshes every 20 seconds';
 }
 
