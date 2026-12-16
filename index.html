@@ -440,7 +440,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
         <a href="#list" data-view="list">Invite list <span class="count num" id="navGuests">0</span></a>
         <a href="#donors" data-view="donors">BRYC list</a>
         <a href="#todos" data-view="todos">To-dos <span class="count num" id="navTodos">0</span></a>
-        <a href="#april22" data-view="april22">April 22</a>
+        <a href="#april22" data-view="april22" id="navA22" hidden>April 22</a>
       </nav>
       <button class="me" id="meBtn" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="meAvatar"></span><span id="meName"></span></button>
     </div>
@@ -468,7 +468,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
           <div class="gauge" aria-label="Names gathered">
             <div class="gauge-top"><span class="big num" id="totalNum">0</span><span class="of">of <span class="num" id="goalNum">150</span> households to invite</span></div>
             <div class="route"><div class="route-fill" id="routeFill"></div></div>
-            <p class="gauge-foot"><span>Names due <b id="deadlineTxt">&ndash;</b></span><span id="deadlineLeft"></span></p>
+            <p class="gauge-foot" id="deadlineFoot"><span>Names due <b id="deadlineTxt">&ndash;</b></span><span id="deadlineLeft"></span></p>
           </div>
         </div>
         <div class="beads" aria-hidden="true"></div>
@@ -607,12 +607,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
     <section id="view-todos" data-view="todos" hidden>
       <div class="wrap gutter">
         <div class="view-head">
-          <div><h1>To-dos</h1><p id="todoLede">What the crew owes for Jan. 28 and April 22.</p></div>
+          <div><h1>To-dos</h1><p id="todoLede">What the crew owes for Jan. 28.</p></div>
         </div>
         <div class="tip"><b>Tip</b><span>Check a box when it&rsquo;s done, and everyone sees it. &ldquo;Mine&rdquo; shows tasks with your name, plus anything for Everyone.</span></div>
         <form id="todoForm" class="card todo-add" autocomplete="off">
           <div class="field"><label for="tTask">New to-do</label><input id="tTask" class="input" placeholder="e.g., Price out valet parking" maxlength="200" required></div>
-          <div class="field"><label for="tEvent">Event</label><select id="tEvent" class="input"><option>225 Gibbs</option><option>April 22</option></select></div>
+          <div class="field"><label for="tEvent">Event</label><select id="tEvent" class="input"><option>225 Gibbs</option><option id="tEventA22" hidden disabled>April 22</option></select></div>
           <div class="field"><label for="tOwner">Owner</label><select id="tOwner" class="input"></select></div>
           <div class="field"><label for="tDue">Due <span class="opt">optional</span></label><input id="tDue" class="input" type="date"></div>
           <button class="btn-gold" type="submit">Add</button>
@@ -622,7 +622,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
             <button data-f="all" aria-pressed="true">All open</button>
             <button data-f="mine" aria-pressed="false">Mine</button>
             <button data-f="225 Gibbs" aria-pressed="false">225 Gibbs</button>
-            <button data-f="April 22" aria-pressed="false">April 22</button>
+            <button data-f="April 22" aria-pressed="false" id="fA22" hidden>April 22</button>
             <button data-f="done" aria-pressed="false">Done</button>
           </div>
         </div>
@@ -996,7 +996,7 @@ function enterApp(){
 const VIEWS = ['add','me','list','donors','todos','april22'];
 function route(){
   const h = (location.hash || '#add').slice(1);
-  S.view = VIEWS.includes(h) ? h : 'add';
+  S.view = VIEWS.includes(h) && (h !== 'april22' || a22On()) ? h : 'add';
   $$('main > section').forEach(s => { s.hidden = s.dataset.view !== S.view; });
   $$('.tabs a').forEach(a => { if (a.dataset.view === S.view) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   const heroCanvas = $('#view-add canvas.ambient');
@@ -1035,16 +1035,21 @@ function pill(status){ return `<span class="pill ${status}">${esc(STATUS_LABEL[s
 function tagChips(d){ return (d.tags||[]).map(t => `<span class="tag ${t === 'pf' ? 'pf' : ''}">${esc(TAG_LABEL[t] || t)}</span>`).join('') + (d.note ? `<span class="tag">${esc(d.note)}</span>` : ''); }
 const matchEligible = g => { const d = g.donorId ? S.donorById.get(g.donorId) : null; return !d || d.status === 'lapsed'; };
 const matchTag = g => { const d = g.donorId ? S.donorById.get(g.donorId) : null; return d ? '<span class="tag match">Gift matched</span>' : '<span class="tag match">Matched if new</span>'; };
-function deadlineText(){ const d = parseDay(S.settings.deadline); return d ? apDate(d, true) : 'the deadline'; }
+function deadlineText(){ const d = parseDay(S.settings.deadline); return d ? apDate(d, true) : ''; }
+const byDeadline = () => { const t = deadlineText(); return t ? ` by ${esc(t)}` : ''; };
+// April 22 stays hidden until the Settings tab has a show_april22 row set to yes.
+const a22On = () => /^(y|yes|true|on|show)$/i.test(String((S.settings && S.settings.show_april22) || '').trim());
+const todosShown = () => a22On() ? S.todos : S.todos.filter(t => t.event !== 'April 22');
+const eventsShown = () => a22On() ? ['225 Gibbs', 'April 22'] : ['225 Gibbs'];
 
 /* ================= how it works ================= */
 function stepsHtml(){
   const per = +S.settings.per_person || 25;
   return [
-    ['Add the people you&rsquo;d invite', `Aim for ${per} households by ${esc(deadlineText())}. Couples count as one. Focus on people who are new to BRYC: neighbors, church, clubs, work and old friends who&rsquo;d enjoy an evening at the Gibbs home. For anyone not on BRYC&rsquo;s list, add an email or phone.`],
+    ['Add the people you&rsquo;d invite', `Aim for ${per} households${byDeadline()}. Couples count as one. Focus on people who are new to BRYC: neighbors, church, clubs, work and old friends who&rsquo;d enjoy an evening at the Gibbs home. For anyone not on BRYC&rsquo;s list, add an email or phone.`],
     ['Read the tag that pops up', 'As you type, we show whether they&rsquo;re a current donor, lapsed donor, prospect or on the do-not-contact list. New people and lapsed donors come first: their gifts are matched. Josh will check on current donors. Please don&rsquo;t invite anyone marked Do not contact.'],
     ['Someone beat you to it?', 'Pick one: <b>I can help!</b>, <b>Let me take this one!</b>, <b>Mention me</b> or let them have it. No one gets invited twice.'],
-    ['Follow up in January', 'At our December meeting we&rsquo;ll confirm who reaches out to whom. After invitations go out, call or text the people you&rsquo;re leading and nudge them to come.'],
+    ['Follow up in January', 'Invitations go out after the new year. Josh will confirm who reaches out to whom. Then call or text the people you&rsquo;re leading and nudge them to come.'],
   ].map((s, i) => `<li><span class="stepnum">${i + 1}</span><b>${s[0]}</b><p>${s[1]}</p></li>`).join('');
 }
 function renderHow(){
@@ -1064,7 +1069,7 @@ function openWelcome(){
       <h2 id="wTitle">Welcome, ${esc(me())}!</h2>
       <p class="sub">We want 50 people at the Gibbs home on Jan. 28, which means about 150 households invited. Here&rsquo;s your part.</p>
       <ol class="welcome-steps">
-        <li><b>Add at least ${per} households</b> by ${esc(deadlineText())} on the <b>Add names</b> page. Focus on people who are new to BRYC.</li>
+        <li><b>Add at least ${per} households</b>${byDeadline()} on the <b>Add names</b> page. Focus on people who are new to BRYC.</li>
         <li><b>Watch the tag</b> that pops up as you type. It tells you if they&rsquo;re already connected to BRYC.</li>
         <li><b>If someone already added them</b>, choose to help, take the lead, be mentioned or let them have it.</li>
         <li><b>Check My page</b> anytime to see everyone you&rsquo;re leading, helping or being mentioned to.</li>
@@ -1098,7 +1103,11 @@ function renderShell(){
   $('#notMe').textContent = me();
   $('#meAvatar').textContent = initial(me());
   $('#navGuests').textContent = S.guests.length;
-  $('#navTodos').textContent = S.todos.filter(t => !t.done && isMyTodo(t)).length;
+  $('#navTodos').textContent = todosShown().filter(t => !t.done && isMyTodo(t)).length;
+  const a22 = a22On();
+  $('#navA22').hidden = !a22; $('#fA22').hidden = !a22; $('#tEventA22').hidden = !a22; $('#tEventA22').disabled = !a22;
+  if (!a22 && S.todoFilter === 'April 22') { S.todoFilter = 'all'; $$('#todoFilter button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.f === 'all'))); }
+  if (!a22 && S.view === 'april22') { location.hash = '#add'; }
   const link = $('#sheetLink');
   if (S.settings.sheetUrl && staffList().includes(me().toLowerCase())) { link.href = S.settings.sheetUrl; link.hidden = false; } else link.hidden = true;
   $('#syncNote').textContent = S.pending ? 'Saving…' : 'Up to date · refreshes every 20 seconds';
@@ -1117,7 +1126,9 @@ function renderHome(){
   lastTotal = total;
   $('#routeFill').style.width = Math.min(100, total / goal * 100) + '%';
   const dl = parseDay(st.deadline);
-  $('#deadlineTxt').textContent = dl ? apDate(dl, true) : 'TBD';
+  $('#deadlineFoot').hidden = !dl;
+  $('#deadlineTxt').textContent = dl ? apDate(dl, true) : '';
+  if (!dl) $('#deadlineLeft').textContent = '';
   if (dl) { const n = daysUntil(dl); $('#deadlineLeft').textContent = n > 1 ? `${n} days left` : n === 1 ? 'Due tomorrow' : n === 0 ? 'Due today' : 'Past due'; }
   $('#daysToGo').textContent = Math.max(0, daysUntil(EVENT_AT));
   $('#addrLine').textContent = st.gibbs_address ? `Deborah and Vance Gibbs’ home · ${st.gibbs_address}` : 'Deborah and Vance Gibbs’ home';
@@ -1139,7 +1150,7 @@ function renderHome(){
     `<li><span class="avatar">${esc(initial(a.who))}</span><span>${esc(a.what)}<br><span class="when">${esc(ago(a.at))}</span></span></li>`).join('')
     : '<li class="empty" style="display:block">Nothing yet. Add the first name and start the parade.</li>';
 
-  const next = S.todos.filter(t => !t.done && isMyTodo(t)).sort(byDue).slice(0, 3);
+  const next = todosShown().filter(t => !t.done && isMyTodo(t)).sort(byDue).slice(0, 3);
   $('#nextUp').innerHTML = next.length ? next.map(t => `<li>${esc(t.task)}${t.due ? `<br><span class="due">Due ${esc(apDate(parseDay(t.due)))}</span>` : ''}</li>`).join('')
     : '<li class="empty">Nothing on your plate. Nice.</li>';
 }
@@ -1354,7 +1365,7 @@ function renderMe(force){
   $('#meLead').innerHTML = lead.length ? sort(lead).map(g => guestRow(g, dups.has(g.id))).join('') : `<div class="card empty">No one yet. <a href="#add">Add your first name</a>.</div>`;
   $('#meHelp').innerHTML = help.length ? sort(help).map(g => guestRow(g, dups.has(g.id))).join('') : `<div class="card empty">Not helping with anyone yet. On the <a href="#list">invite list</a>, tap &ldquo;I can help&rdquo; on a friend someone else added.</div>`;
   $('#meMention').innerHTML = ment.length ? sort(ment).map(g => guestRow(g, dups.has(g.id))).join('') : `<div class="card empty">No mentions yet.</div>`;
-  const todos = S.todos.filter(t => !t.done && isMyTodo(t)).sort(byDue);
+  const todos = todosShown().filter(t => !t.done && isMyTodo(t)).sort(byDue);
   $('#meTodos').innerHTML = todos.length ? todos.map(t => todoItem(t, true)).join('') : `<div class="card empty">Nothing on your plate. Nice.</div>`;
 }
 function guestRow(g, isDup){
@@ -1501,7 +1512,7 @@ function todoItem(t, showEvent){
     return `<form class="todo" data-tedit="${esc(t.id)}" style="grid-template-columns:1fr">
       <input class="input" name="task" value="${esc(t.task)}" maxlength="200" required>
       <div class="row2"><select class="input" name="owner">${ownerOptions(t.owner)}</select><input class="input" type="date" name="due" value="${esc(t.due)}"></div>
-      <select class="input" name="event">${['225 Gibbs','April 22'].map(x => `<option${x === t.event ? ' selected' : ''}>${x}</option>`).join('')}</select>
+      <select class="input" name="event">${(eventsShown().includes(t.event) ? eventsShown() : eventsShown().concat([t.event])).map(x => `<option${x === t.event ? ' selected' : ''}>${x}</option>`).join('')}</select>
       <div style="display:flex;gap:8px"><button class="btn-gold" style="padding:9px 16px;font-size:15px" type="submit">Save</button><button class="btn" type="button" data-tact="cancel">Cancel</button></div></form>`;
   }
   return `<div class="todo${t.done ? ' done' : ''}" data-tid="${esc(t.id)}">
@@ -1517,9 +1528,10 @@ function renderTodos(force){
   const box = $('#todoList');
   if (!force && S.editingTodo) return;
   if ($('#tOwner').dataset.who !== me()) { $('#tOwner').innerHTML = ownerOptions(me()); $('#tOwner').dataset.who = me(); }
-  const open = S.todos.filter(t => !t.done).length, done = S.todos.length - open;
+  const shown = todosShown();
+  const open = shown.filter(t => !t.done).length, done = shown.length - open;
   $('#todoLede').textContent = `${open} open · ${done} done. Check things off as you go.`;
-  let list = S.todos.slice();
+  let list = shown.slice();
   const f = S.todoFilter;
   if (f === 'done') list = list.filter(t => t.done);
   else {
@@ -1530,7 +1542,7 @@ function renderTodos(force){
   list.sort(byDue);
   if (!list.length) { box.innerHTML = `<div class="card empty">${f === 'done' ? 'Nothing checked off yet.' : 'All clear here.'}</div>`; return; }
   if (f === 'all') {
-    box.innerHTML = ['225 Gibbs', 'April 22'].map(ev => {
+    box.innerHTML = eventsShown().map(ev => {
       const items = list.filter(t => t.event === ev);
       if (!items.length) return '';
       return `<div class="tgroup"><h2>${ev === '225 Gibbs' ? '225 Gibbs <small>Jan. 28</small>' : 'April 22 <small>BRYC’s 18th birthday</small>'}</h2><div class="tlist">${items.map(t => todoItem(t, false)).join('')}</div></div>`;
