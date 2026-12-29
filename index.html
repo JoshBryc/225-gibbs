@@ -501,7 +501,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
             <p class="field-err" id="contactErr" role="alert" hidden></p>
             <div class="form-foot">
               <button class="btn-gold" id="addBtn" type="submit">Add to the list</button>
-              <span class="muted">You&rsquo;ll be their follow-up lead. We can shuffle at the December meeting.</span>
+              <span class="muted">You&rsquo;ll be their follow-up lead. We can shuffle leads later.</span>
             </div>
           </form>
         </div>
@@ -553,6 +553,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       <div class="wrap gutter">
         <div class="view-head">
           <div><h1>Invite list</h1><p>Everyone the committee has added for Jan. 28. Change a lead or an RSVP right here and it saves to the spreadsheet.</p></div>
+          <button class="btn btn-sm" id="exportCsv" type="button" hidden>Download CSV</button>
         </div>
         <div class="tip"><b>Tip</b><span>See a friend someone else added? Tap &ldquo;I can help&rdquo; so they know you&rsquo;ll reach out too. &ldquo;Possible duplicates&rdquo; shows names that look alike so you can clean them up.</span></div>
         <div class="statrow" id="rsvpStats"></div>
@@ -1110,6 +1111,7 @@ function renderShell(){
   if (!a22 && S.view === 'april22') { location.hash = '#add'; }
   const link = $('#sheetLink');
   if (S.settings.sheetUrl && staffList().includes(me().toLowerCase())) { link.href = S.settings.sheetUrl; link.hidden = false; } else link.hidden = true;
+  $('#exportCsv').hidden = !staffList().includes(me().toLowerCase());
   $('#syncNote').textContent = S.pending ? 'Saving…' : 'Up to date · refreshes every 20 seconds';
 }
 
@@ -1589,6 +1591,42 @@ $$('.tbox').forEach(box => {
 });
 
 /* ================= toasts ================= */
+/* ================= export (staff only) ================= */
+function csvCell(v){
+  let s = v == null ? '' : String(v).trim();
+  if (/^[=@]/.test(s) || /^[+-](?![\d\s().-]*$)/.test(s)) s = "'" + s; // keep spreadsheet formulas from running
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function invitesCsv(){
+  const cols = ['Name','How they know them','Email','Phone','Address','Added by','Follow-up lead','Helping','Mention','RSVP status','On BRYC list as','Josh to review','Notes','Added'];
+  const rows = S.guests.filter(g => !g._tmp).slice().sort((a, b) => String(a.addedAt).localeCompare(String(b.addedAt))).map(g => {
+    const d = g.donorId ? S.donorById.get(g.donorId) : null;
+    const at = g.addedAt ? new Date(g.addedAt) : null;
+    return [g.name, g.how, g.email, g.phone, g.address, g.by, g.lead, (g.helpers || []).join(', '), (g.mentions || []).join(', '), g.status,
+      d ? (STATUS_LABEL[d.status] || '') : '', g.hold ? 'Yes' : '', g.notes,
+      at && !isNaN(at) ? `${at.getMonth() + 1}/${at.getDate()}/${at.getFullYear()}` : ''];
+  });
+  return { rows, text: '\ufeff' + [cols].concat(rows).map(r => r.map(csvCell).join(',')).join('\r\n') };
+}
+$('#exportCsv').addEventListener('click', async () => {
+  const btn = $('#exportCsv'); if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = 'Getting the latest…';
+  try {
+    await refresh(false);
+    const { rows, text } = invitesCsv();
+    const t = new Date(), pad = n => String(n).padStart(2, '0');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+    a.download = `225-gibbs-invites-${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}.csv`;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    const withEmail = rows.filter(r => r[2]).length, withPhone = rows.filter(r => r[3]).length;
+    toast('CSV downloaded', `${rows.length} households · ${withEmail} with email · ${withPhone} with phone`);
+  } catch (e) {
+    toast('Couldn’t make the CSV', errText(e), true);
+  } finally { btn.disabled = false; btn.textContent = 'Download CSV'; }
+});
+
 function toast(title, sub, isErr){
   const box = $('#toasts');
   const el = document.createElement('div');
